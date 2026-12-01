@@ -6,3 +6,8 @@
 .day-tabs button span,.timeline time,.hero-date,.header-rsvp,nav a,.button,.text-link{font-size:.875rem}
 .small,.schedule-note,.closing-date,footer{font-size:.8125rem!important}
 @media(max-width:540px){.day-tabs button{font-size:1.35rem}.day-tabs button span{font-size:.8125rem}.timeline li{grid-template-columns:85px 1fr}.detail-grid{grid-template-columns:1fr}.detail-grid article{border-top:1px solid var(--line);padding-top:22px}.detail-grid h3{font-size:1.9rem}.hero-date{font-size:.875rem}.hero-sub{max-width:320px}header{flex-wrap:wrap}.welcome-date{line-height:1.5}}
+
+/* Keep Angelina centred within the arch at every viewport. */
+.bride .portrait-crop{width:100%;height:100%;overflow:hidden;border-radius:49% 49% 1px 1px;position:relative}
+.bride .portrait-crop img{position:absolute;width:auto;height:110%;max-width:none;left:50%;top:-3%;transform:translateX(-63%);border-radius:0;object-fit:cover;filter:none}
+
