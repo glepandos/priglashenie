@@ -6,7 +6,6 @@
   if (!sections.length) return;
   root.classList.add('deck-ready');
   const names = { invitation:'Приглашение',letter:'Наш день',weekend:'Программа выходных',place:'Место встречи',details:'Тёплые детали',closing:'До встречи',welcome:'Очень ждём вас',contacts:'Будем на связи' };
-  const dayNames = ['Пятница · свадьба','Суббота · отдых','Воскресенье · прогулки'];
   const arrow = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v23M8 19l8 8 8-8"/></svg>';
   const controls = document.createElement('nav');
   controls.className = 'deck-navigation';
@@ -17,6 +16,17 @@
   const down = controls.querySelector('.deck-control--down');
   let state = { section:0, day:0, page:0 };
   let layoutFrame = 0;
+  const eventDialog = document.createElement('dialog');
+  eventDialog.className = 'event-dialog';
+  eventDialog.setAttribute('aria-labelledby','event-title');
+  eventDialog.innerHTML = '<button type="button" class="event-close" aria-label="Закрыть подробности">×</button><p class="eyebrow event-time"></p><h2 id="event-title"></h2><p class="event-description"></p>';
+  document.body.append(eventDialog);
+  eventDialog.querySelector('.event-close').addEventListener('click',() => eventDialog.close());
+  eventDialog.addEventListener('click',event => {
+    if (event.target !== eventDialog) return;
+    const box = eventDialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) eventDialog.close();
+  });
 
   function makeHeading(nodes) {
     const heading = document.createElement('div');
@@ -90,6 +100,40 @@
       pages.push(page);
     }
     newPage();
+    if (model.section.id === 'weekend') {
+      const [intro,...events] = pool.items;
+      intro.querySelectorAll('br').forEach(br => br.replaceWith(' '));
+      const list = document.createElement('ol');
+      list.className = 'timeline event-grid';
+      list.style.setProperty('--event-columns',Math.ceil(events.length/2));
+      events.forEach(item => {
+        const title = item.querySelector('h4');
+        const fullTitle = title.dataset.fullTitle || title.textContent;
+        title.dataset.fullTitle = fullTitle;
+        const compactTitles = {'Добро пожаловать в Уязы-Тау':'Заезд в Уязы-Тау','Немного зимнего волшебства':'Зимнее волшебство','Баня, шашлык и горячий чай':'Баня и шашлык'};
+        title.textContent = compactTitles[fullTitle] || fullTitle;
+        let button = item.querySelector('.event-open');
+        if (!button) {
+          button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'event-open';
+          button.innerHTML = '<span>Подробнее</span>';
+          button.setAttribute('aria-label','Подробнее: '+fullTitle);
+          button.addEventListener('click',() => {
+            eventDialog.querySelector('.event-time').textContent = item.querySelector('time').textContent;
+            eventDialog.querySelector('h2').textContent = fullTitle;
+            eventDialog.querySelector('.event-description').textContent = item.querySelector('p').textContent;
+            eventDialog.showModal();
+          });
+          item.append(button);
+        }
+        list.append(item);
+      });
+      page.append(intro,list);
+      page.dataset.fits = 'true';
+      page.hidden = true;
+      return pages;
+    }
     function fitsPage() {
       const rect = page.getBoundingClientRect();
       return [...page.children].every(child => {
@@ -140,15 +184,15 @@
     const next = {...state};
     if (direction > 0) {
       if (next.page + 1 < pageCount(next.section,next.day)) next.page++;
-      else if (models[next.section].pools.length > next.day + 1) { next.day++; next.page = 0; }
+      else if (models[next.section].section.id !== 'weekend' && models[next.section].pools.length > next.day + 1) { next.day++; next.page = 0; }
       else if (next.section + 1 < models.length) { next.section++; next.day = 0; next.page = 0; }
       else return null;
     } else {
       if (next.page > 0) next.page--;
-      else if (next.day > 0) { next.day--; next.page = pageCount(next.section,next.day)-1; }
+      else if (models[next.section].section.id !== 'weekend' && next.day > 0) { next.day--; next.page = pageCount(next.section,next.day)-1; }
       else if (next.section > 0) {
         next.section--;
-        next.day = Math.max(0,models[next.section].pools.length-1);
+        next.day = models[next.section].section.id === 'weekend' ? 0 : Math.max(0,models[next.section].pools.length-1);
         next.page = pageCount(next.section,next.day)-1;
       } else return null;
     }
@@ -157,7 +201,7 @@
   function label(next) {
     if (!next) return '';
     const model = models[next.section];
-    if (model.section.id === 'weekend') return next.page ? `${dayNames[next.day]} · продолжение` : dayNames[next.day];
+    if (model.section.id === 'weekend') return names.weekend;
     return names[model.section.id] + (next.page ? ' · продолжение' : '');
   }
   function animateContent(model) {
@@ -245,7 +289,7 @@
   window.addEventListener('wheel',event => { if (!event.ctrlKey) event.preventDefault(); },{passive:false});
   window.addEventListener('touchmove',event => { if (event.touches.length === 1) event.preventDefault(); },{passive:false});
   window.addEventListener('keydown',event => {
-    if (event.target.closest('button,a,input,textarea,select,[role="tab"]')) return;
+    if (eventDialog.open || event.target.closest('button,a,input,textarea,select,[role="tab"]')) return;
     if (['ArrowDown','PageDown','ArrowUp','PageUp',' ','Home','End'].includes(event.key)) event.preventDefault();
     if (['ArrowDown','PageDown'].includes(event.key)) go(1);
     if (['ArrowUp','PageUp'].includes(event.key)) go(-1);
