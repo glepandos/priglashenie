@@ -16,18 +16,6 @@
   const down = controls.querySelector('.deck-control--down');
   let state = { section:0, day:0, page:0 };
   let layoutFrame = 0;
-  const eventDialog = document.createElement('dialog');
-  eventDialog.className = 'event-dialog';
-  eventDialog.setAttribute('aria-labelledby','event-title');
-  eventDialog.innerHTML = '<button type="button" class="event-close" aria-label="Закрыть подробности">×</button><p class="eyebrow event-time"></p><h2 id="event-title"></h2><p class="event-description"></p>';
-  document.body.append(eventDialog);
-  eventDialog.querySelector('.event-close').addEventListener('click',() => eventDialog.close());
-  eventDialog.addEventListener('click',event => {
-    if (event.target !== eventDialog) return;
-    const box = eventDialog.getBoundingClientRect();
-    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) eventDialog.close();
-  });
-
   function makeHeading(nodes) {
     const heading = document.createElement('div');
     heading.className = 'deck-heading';
@@ -49,10 +37,27 @@
       const tabs = body.querySelector('.day-tabs');
       const note = body.querySelector('.schedule-note');
       model.tabs = [...tabs.querySelectorAll('[role="tab"]')];
-      model.pools = [...body.querySelectorAll('.day-panel')].map(panel => ({
-        items:[panel.querySelector('.day-intro'),...panel.querySelectorAll('.timeline > li')], id:panel.id
-      }));
-      body.replaceChildren(makeHeading([oldHeading.querySelector('.eyebrow'),oldHeading.querySelector('h2')]),tabs,note,stage);
+      const panels = [...body.querySelectorAll('.day-panel')];
+      model.intros = panels.map(panel => panel.querySelector('.day-intro'));
+      const dayHeading = document.createElement('div');
+      dayHeading.className = 'schedule-day-heading';
+      model.intros.forEach(intro => {
+        intro.querySelectorAll('br').forEach(br => br.replaceWith(' '));
+        dayHeading.append(intro);
+      });
+      model.pools = panels.map(panel => ({items:[...panel.querySelectorAll('.timeline > li')],id:panel.id}));
+      const view = document.createElement('div');
+      view.className = 'schedule-view';
+      view.innerHTML = `<button type="button" class="schedule-switch schedule-switch--prev" aria-label="Предыдущая часть расписания">${arrow}</button><button type="button" class="schedule-switch schedule-switch--next" aria-label="Следующая часть расписания">${arrow}</button>`;
+      view.prepend(stage);
+      model.prev = view.querySelector('.schedule-switch--prev');
+      model.next = view.querySelector('.schedule-switch--next');
+      model.counter = document.createElement('p');
+      model.counter.className = 'schedule-page-number';
+      model.counter.setAttribute('role','status');
+      model.counter.setAttribute('aria-live','polite');
+      model.counter.setAttribute('aria-atomic','true');
+      body.replaceChildren(makeHeading([oldHeading.querySelector('.eyebrow'),oldHeading.querySelector('h2')]),tabs,note,dayHeading,view,model.counter);
     } else if (section.id === 'details') {
       model.pools = [{items:[...body.querySelectorAll('.detail-grid > article')]}];
       body.replaceChildren(makeHeading([body.querySelector('.eyebrow'),body.querySelector('h2')]),stage);
@@ -100,40 +105,6 @@
       pages.push(page);
     }
     newPage();
-    if (model.section.id === 'weekend') {
-      const [intro,...events] = pool.items;
-      intro.querySelectorAll('br').forEach(br => br.replaceWith(' '));
-      const list = document.createElement('ol');
-      list.className = 'timeline event-grid';
-      list.style.setProperty('--event-columns',Math.ceil(events.length/2));
-      events.forEach(item => {
-        const title = item.querySelector('h4');
-        const fullTitle = title.dataset.fullTitle || title.textContent;
-        title.dataset.fullTitle = fullTitle;
-        const compactTitles = {'Добро пожаловать в Уязы-Тау':'Заезд в Уязы-Тау','Немного зимнего волшебства':'Зимнее волшебство','Баня, шашлык и горячий чай':'Баня и шашлык'};
-        title.textContent = compactTitles[fullTitle] || fullTitle;
-        let button = item.querySelector('.event-open');
-        if (!button) {
-          button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'event-open';
-          button.innerHTML = '<span>Подробнее</span>';
-          button.setAttribute('aria-label','Подробнее: '+fullTitle);
-          button.addEventListener('click',() => {
-            eventDialog.querySelector('.event-time').textContent = item.querySelector('time').textContent;
-            eventDialog.querySelector('h2').textContent = fullTitle;
-            eventDialog.querySelector('.event-description').textContent = item.querySelector('p').textContent;
-            eventDialog.showModal();
-          });
-          item.append(button);
-        }
-        list.append(item);
-      });
-      page.append(intro,list);
-      page.dataset.fits = 'true';
-      page.hidden = true;
-      return pages;
-    }
     function fitsPage() {
       const rect = page.getBoundingClientRect();
       return [...page.children].every(child => {
@@ -160,7 +131,8 @@
           const first = item.cloneNode(true), rest = item.cloneNode(true);
           first.querySelector('p').textContent = sentences.slice(0,middle).join(' ').trim();
           rest.querySelector('p').textContent = sentences.slice(middle).join(' ').trim();
-          rest.querySelector('h4').textContent += ' — продолжение';
+          if (model.section.id === 'weekend') rest.querySelector('time').textContent += ' · продолжение';
+          else rest.querySelector('h4').textContent += ' — продолжение';
           holder.remove();
           item.remove();
           addItem(first);
@@ -183,18 +155,33 @@
   function adjacent(direction) {
     const next = {...state};
     if (direction > 0) {
-      if (next.page + 1 < pageCount(next.section,next.day)) next.page++;
+      if (models[next.section].section.id !== 'weekend' && next.page + 1 < pageCount(next.section,next.day)) next.page++;
       else if (models[next.section].section.id !== 'weekend' && models[next.section].pools.length > next.day + 1) { next.day++; next.page = 0; }
       else if (next.section + 1 < models.length) { next.section++; next.day = 0; next.page = 0; }
       else return null;
     } else {
-      if (next.page > 0) next.page--;
+      if (models[next.section].section.id !== 'weekend' && next.page > 0) next.page--;
       else if (models[next.section].section.id !== 'weekend' && next.day > 0) { next.day--; next.page = pageCount(next.section,next.day)-1; }
       else if (next.section > 0) {
         next.section--;
         next.day = models[next.section].section.id === 'weekend' ? 0 : Math.max(0,models[next.section].pools.length-1);
-        next.page = pageCount(next.section,next.day)-1;
+        next.page = models[next.section].section.id === 'weekend' ? 0 : pageCount(next.section,next.day)-1;
       } else return null;
+    }
+    return next;
+  }
+  function scheduleAdjacent(direction) {
+    const model = models[state.section];
+    if (model.section.id !== 'weekend') return null;
+    const next = {...state};
+    if (direction > 0) {
+      if (next.page + 1 < pageCount(next.section,next.day)) next.page++;
+      else if (next.day + 1 < model.pools.length) { next.day++; next.page = 0; }
+      else return null;
+    } else {
+      if (next.page > 0) next.page--;
+      else if (next.day > 0) { next.day--; next.page = pageCount(next.section,next.day)-1; }
+      else return null;
     }
     return next;
   }
@@ -230,6 +217,12 @@
         tab.setAttribute('aria-selected',String(day === state.day));
         tab.tabIndex = day === state.day ? 0 : -1;
       });
+      model.intros?.forEach((intro,day) => { intro.hidden = !active || day !== state.day; });
+      if (active && model.counter) {
+        model.counter.textContent = `${state.page+1} / ${pageCount(state.section,state.day)}`;
+        model.prev.disabled = !scheduleAdjacent(-1);
+        model.next.disabled = !scheduleAdjacent(1);
+      }
     });
     const model = models[state.section];
     const prev = adjacent(-1), nextState = adjacent(1);
@@ -262,8 +255,13 @@
   }
   function scheduleLayout() { cancelAnimationFrame(layoutFrame); layoutFrame = requestAnimationFrame(rebuild); }
   function go(direction) { const next = adjacent(direction); if (next) show(next); }
+  function goSchedule(direction) { const next = scheduleAdjacent(direction); if (next) show(next,{noFocus:true}); }
   up.addEventListener('click',() => go(-1));
   down.addEventListener('click',() => go(1));
+  models.forEach(model => {
+    model.prev?.addEventListener('click',() => goSchedule(-1));
+    model.next?.addEventListener('click',() => goSchedule(1));
+  });
   models.forEach((model,index) => model.tabs?.forEach((tab,day) => {
     tab.addEventListener('click',() => show({section:index,day,page:0},{noFocus:true}));
     tab.addEventListener('keydown',event => {
@@ -289,7 +287,11 @@
   window.addEventListener('wheel',event => { if (!event.ctrlKey) event.preventDefault(); },{passive:false});
   window.addEventListener('touchmove',event => { if (event.touches.length === 1) event.preventDefault(); },{passive:false});
   window.addEventListener('keydown',event => {
-    if (eventDialog.open || event.target.closest('button,a,input,textarea,select,[role="tab"]')) return;
+    if (event.target.closest('button,a,input,textarea,select,[role="tab"]')) return;
+    if (models[state.section].section.id === 'weekend' && ['ArrowLeft','ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+      goSchedule(event.key === 'ArrowRight' ? 1 : -1);
+    }
     if (['ArrowDown','PageDown','ArrowUp','PageUp',' ','Home','End'].includes(event.key)) event.preventDefault();
     if (['ArrowDown','PageDown'].includes(event.key)) go(1);
     if (['ArrowUp','PageUp'].includes(event.key)) go(-1);
