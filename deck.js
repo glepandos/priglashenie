@@ -16,17 +16,6 @@
   const down = controls.querySelector('.deck-control--down');
   let state = { section:0, day:0, page:0 };
   let layoutFrame = 0;
-  const eventDialog = document.createElement('dialog');
-  eventDialog.className = 'event-dialog';
-  eventDialog.setAttribute('aria-labelledby','event-dialog-title');
-  eventDialog.innerHTML = '<button type="button" class="event-close" aria-label="Закрыть подробности">×</button><p class="event-dialog-time"></p><h2 id="event-dialog-title"></h2><p class="event-dialog-description"></p>';
-  document.body.append(eventDialog);
-  eventDialog.querySelector('.event-close').addEventListener('click',() => eventDialog.close());
-  eventDialog.addEventListener('click',event => {
-    if(event.target !== eventDialog) return;
-    const box = eventDialog.getBoundingClientRect();
-    if(event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) eventDialog.close();
-  });
   function makeHeading(nodes) {
     const heading = document.createElement('div');
     heading.className = 'deck-heading';
@@ -70,38 +59,10 @@
         dayHeading.append(intro);
       });
       model.pools = panels.map(panel => ({items:[...panel.querySelectorAll('.timeline > li')],id:panel.id}));
-      model.pools.forEach(pool => pool.items.forEach(item => {
-        const more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'event-more';
-        more.textContent = 'Подробнее';
-        more.setAttribute('aria-label','Подробнее: '+item.querySelector('h4').textContent);
-        more.addEventListener('click',() => {
-          eventDialog.querySelector('.event-dialog-time').textContent = item.querySelector('time').textContent;
-          eventDialog.querySelector('h2').textContent = item.querySelector('h4').textContent;
-          eventDialog.querySelector('.event-dialog-description').textContent = item.querySelector('p').textContent;
-          eventDialog.showModal();
-        });
-        item.append(more);
-      }));
       const view = makePager(model,stage,'schedule-view','Предыдущая часть расписания','Следующая часть расписания');
       body.replaceChildren(makeHeading([oldHeading.querySelector('.eyebrow'),oldHeading.querySelector('h2')]),tabs,dayHeading,view,model.counter);
     } else if (section.id === 'details') {
       model.pools = [{items:[...body.querySelectorAll('.detail-grid > article')]}];
-      model.pools[0].items.forEach(item => {
-        const more = document.createElement('button');
-        more.type = 'button';
-        more.className = 'detail-more';
-        more.textContent = 'Подробнее';
-        more.setAttribute('aria-label','Подробнее: '+item.querySelector('h3').textContent);
-        more.addEventListener('click',() => {
-          eventDialog.querySelector('.event-dialog-time').textContent = 'Тёплые детали';
-          eventDialog.querySelector('h2').textContent = item.querySelector('h3').textContent;
-          eventDialog.querySelector('.event-dialog-description').textContent = item.querySelector('p').textContent;
-          eventDialog.showModal();
-        });
-        item.append(more);
-      });
       const heading = makeHeading([body.querySelector('.eyebrow'),body.querySelector('h2')]);
       const view = makePager(model,stage,'schedule-view details-view','Предыдущая деталь','Следующая деталь');
       body.replaceChildren(heading,view,model.counter);
@@ -110,7 +71,8 @@
       const text = body.lastElementChild;
       const heading = makeHeading([text.querySelector('.eyebrow'),text.querySelector('h2')]);
       model.pools = [{items:[...text.children]}];
-      body.replaceChildren(art,heading,stage);
+      body.replaceChildren(heading,stage);
+      section.prepend(art);
     } else if (section.id === 'contacts') {
       const cards = [...body.querySelectorAll('.contacts > article')];
       const heading = makeHeading([body.querySelector('h2'),body.querySelector(':scope > p')]);
@@ -358,6 +320,7 @@
     let lastWheelAt = -Infinity;
     let wheelTravel = 0;
     let wheelUsed = false;
+    let lastWheelDelta = 0;
     let finger = null;
     function step(direction, time, navigate = onStep) {
       if (time < availableAt) return;
@@ -370,11 +333,21 @@
         event.preventDefault();
         if (Math.abs(event.deltaY) <= Math.abs(event.deltaX || 0)) return;
         const time = now();
-        if (time - lastWheelAt > idleGap) { wheelTravel = 0; wheelUsed = false; }
-        lastWheelAt = time;
-        if (wheelUsed) return;
-        if (time < availableAt) { wheelUsed = true; return; }
+        const gap = time - lastWheelAt;
         const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 800 : 1);
+        const magnitude = Math.abs(delta), previousMagnitude = Math.abs(lastWheelDelta);
+        if (gap > idleGap) { wheelTravel = 0; wheelUsed = false; }
+        const steadyNotch = magnitude >= 40 && magnitude <= 240 && Math.abs(magnitude-previousMagnitude) < 1;
+        const renewedInput = previousMagnitude > 0 && magnitude >= 40 && magnitude >= previousMagnitude*1.8;
+        const changedDirection = delta*lastWheelDelta < 0 && magnitude >= 40;
+        if (wheelUsed && time >= availableAt && gap >= 40 && (steadyNotch || renewedInput || changedDirection)) {
+          wheelTravel = 0;
+          wheelUsed = false;
+        }
+        lastWheelAt = time;
+        lastWheelDelta = delta;
+        if (wheelUsed) return;
+        if (time < availableAt) return;
         if (Math.sign(delta) !== Math.sign(wheelTravel)) wheelTravel = 0;
         wheelTravel += delta;
         if (Math.abs(wheelTravel) < 40) return;
@@ -412,15 +385,14 @@
     direction => go(direction),
     undefined,
     direction => goSchedule(direction),
-    () => models[state.section].section.id === 'weekend'
+    () => models[state.section].horizontal
   );
-  window.addEventListener('wheel',event => { if (!eventDialog.open) gestures.wheel(event); },{passive:false});
-  window.addEventListener('touchstart',event => { if (!eventDialog.open) gestures.touchstart(event); },{passive:true});
-  window.addEventListener('touchmove',event => { if (!eventDialog.open) gestures.touchmove(event); },{passive:false});
-  window.addEventListener('touchend',event => { if (!eventDialog.open) gestures.touchend(event); },{passive:false});
+  window.addEventListener('wheel',gestures.wheel,{passive:false,capture:true});
+  window.addEventListener('touchstart',gestures.touchstart,{passive:true});
+  window.addEventListener('touchmove',gestures.touchmove,{passive:false});
+  window.addEventListener('touchend',gestures.touchend,{passive:false});
   window.addEventListener('touchcancel',gestures.touchcancel,{passive:true});
   window.addEventListener('keydown',event => {
-    if (eventDialog.open) return;
     if (event.target.closest('button,a,input,textarea,select,[role="tab"]')) return;
     if (models[state.section].horizontal && ['ArrowLeft','ArrowRight'].includes(event.key)) {
       event.preventDefault();
