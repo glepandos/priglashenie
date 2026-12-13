@@ -351,7 +351,7 @@
     show({section:Math.max(0,index),day:0,page:0},{noHistory:true});
   });
   // Consume the whole gesture, including its momentum, after a single transition.
-  function createGestureNavigator(onStep, now = () => performance.now()) {
+  function createGestureNavigator(onStep, now = () => performance.now(), onHorizontal = null, canHorizontal = () => true) {
     const idleGap = 200;
     const transitionGuard = 450;
     let availableAt = 0;
@@ -359,10 +359,10 @@
     let wheelTravel = 0;
     let wheelUsed = false;
     let finger = null;
-    function step(direction, time) {
+    function step(direction, time, navigate = onStep) {
       if (time < availableAt) return;
       availableAt = time + transitionGuard;
-      onStep(direction);
+      navigate(direction);
     }
     return {
       wheel(event) {
@@ -383,7 +383,7 @@
       },
       touchstart(event) {
         const touch = event.touches.length === 1 ? event.touches[0] : null;
-        finger = touch ? {id:touch.identifier,x:touch.clientX,y:touch.clientY,blocked:now() < availableAt} : null;
+        finger = touch ? {id:touch.identifier,x:touch.clientX,y:touch.clientY,blocked:now() < availableAt,horizontal:Boolean(onHorizontal && canHorizontal())} : null;
       },
       touchmove(event) {
         if (event.touches.length === 1) event.preventDefault();
@@ -396,6 +396,11 @@
         const touch = [...event.changedTouches].find(item => item.identifier === start.id);
         if (!touch) return;
         const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
+        if (start.horizontal && Math.abs(dx) >= 55 && Math.abs(dx) >= Math.abs(dy) * 1.25) {
+          event.preventDefault();
+          step(dx < 0 ? 1 : -1,now(),onHorizontal);
+          return;
+        }
         if (Math.abs(dy) < 55 || Math.abs(dy) < Math.abs(dx) * 1.25) return;
         event.preventDefault();
         step(dy < 0 ? 1 : -1,now());
@@ -403,7 +408,12 @@
       touchcancel() { finger = null; }
     };
   }
-  const gestures = createGestureNavigator(direction => go(direction));
+  const gestures = createGestureNavigator(
+    direction => go(direction),
+    undefined,
+    direction => goSchedule(direction),
+    () => models[state.section].section.id === 'weekend'
+  );
   window.addEventListener('wheel',event => { if (!eventDialog.open) gestures.wheel(event); },{passive:false});
   window.addEventListener('touchstart',event => { if (!eventDialog.open) gestures.touchstart(event); },{passive:true});
   window.addEventListener('touchmove',event => { if (!eventDialog.open) gestures.touchmove(event); },{passive:false});
