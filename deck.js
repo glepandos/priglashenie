@@ -35,7 +35,6 @@
     if (section.id === 'weekend') {
       const oldHeading = body.querySelector('.section-heading');
       const tabs = body.querySelector('.day-tabs');
-      const note = body.querySelector('.schedule-note');
       model.tabs = [...tabs.querySelectorAll('[role="tab"]')];
       const panels = [...body.querySelectorAll('.day-panel')];
       model.intros = panels.map(panel => panel.querySelector('.day-intro'));
@@ -57,7 +56,7 @@
       model.counter.setAttribute('role','status');
       model.counter.setAttribute('aria-live','polite');
       model.counter.setAttribute('aria-atomic','true');
-      body.replaceChildren(makeHeading([oldHeading.querySelector('.eyebrow'),oldHeading.querySelector('h2')]),tabs,note,dayHeading,view,model.counter);
+      body.replaceChildren(makeHeading([oldHeading.querySelector('.eyebrow'),oldHeading.querySelector('h2')]),tabs,dayHeading,view,model.counter);
     } else if (section.id === 'details') {
       model.pools = [{items:[...body.querySelectorAll('.detail-grid > article')]}];
       body.replaceChildren(makeHeading([body.querySelector('.eyebrow'),body.querySelector('h2')]),stage);
@@ -283,9 +282,65 @@
     const index = models.findIndex(model => model.section.id === location.hash.slice(1));
     show({section:Math.max(0,index),day:0,page:0},{noHistory:true});
   });
-  // The screens never move in response to wheel input, trackpad swipes or touch panning.
-  window.addEventListener('wheel',event => { if (!event.ctrlKey) event.preventDefault(); },{passive:false});
-  window.addEventListener('touchmove',event => { if (event.touches.length === 1) event.preventDefault(); },{passive:false});
+  // Consume the whole gesture, including its momentum, after a single transition.
+  function createGestureNavigator(onStep, now = () => performance.now()) {
+    const idleGap = 300;
+    const transitionGuard = 900;
+    let availableAt = 0;
+    let lastWheelAt = -Infinity;
+    let wheelTravel = 0;
+    let wheelUsed = false;
+    let finger = null;
+    function step(direction, time) {
+      if (time < availableAt) return;
+      availableAt = time + transitionGuard;
+      onStep(direction);
+    }
+    return {
+      wheel(event) {
+        if (event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX || 0)) return;
+        const time = now();
+        if (time - lastWheelAt > idleGap) { wheelTravel = 0; wheelUsed = false; }
+        lastWheelAt = time;
+        if (wheelUsed) return;
+        if (time < availableAt) { wheelUsed = true; return; }
+        const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 800 : 1);
+        if (Math.sign(delta) !== Math.sign(wheelTravel)) wheelTravel = 0;
+        wheelTravel += delta;
+        if (Math.abs(wheelTravel) < 40) return;
+        wheelUsed = true;
+        step(Math.sign(wheelTravel),time);
+      },
+      touchstart(event) {
+        const touch = event.touches.length === 1 ? event.touches[0] : null;
+        finger = touch ? {id:touch.identifier,x:touch.clientX,y:touch.clientY,blocked:now() < availableAt} : null;
+      },
+      touchmove(event) {
+        if (event.touches.length === 1) event.preventDefault();
+        else finger = null;
+      },
+      touchend(event) {
+        const start = finger;
+        finger = null;
+        if (!start || start.blocked || event.touches.length) return;
+        const touch = [...event.changedTouches].find(item => item.identifier === start.id);
+        if (!touch) return;
+        const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
+        if (Math.abs(dy) < 55 || Math.abs(dy) < Math.abs(dx) * 1.25) return;
+        event.preventDefault();
+        step(dy < 0 ? 1 : -1,now());
+      },
+      touchcancel() { finger = null; }
+    };
+  }
+  const gestures = createGestureNavigator(direction => go(direction));
+  window.addEventListener('wheel',gestures.wheel,{passive:false});
+  window.addEventListener('touchstart',gestures.touchstart,{passive:true});
+  window.addEventListener('touchmove',gestures.touchmove,{passive:false});
+  window.addEventListener('touchend',gestures.touchend,{passive:false});
+  window.addEventListener('touchcancel',gestures.touchcancel,{passive:true});
   window.addEventListener('keydown',event => {
     if (event.target.closest('button,a,input,textarea,select,[role="tab"]')) return;
     if (models[state.section].section.id === 'weekend' && ['ArrowLeft','ArrowRight'].includes(event.key)) {

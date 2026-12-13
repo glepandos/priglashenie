@@ -36,7 +36,6 @@ html.deck-ready,html.deck-ready body{height:100%;overflow:hidden;overscroll-beha
 .deck-ready .day-tabs{flex:none;margin-bottom:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .deck-ready .day-tabs button{font-size:27px;padding:12px 10px}
 .deck-ready .day-tabs button span{font-size:13px;margin-top:6px}
-.deck-ready .schedule-note{flex:none;font-size:12px;line-height:1.6;margin:0 0 14px;max-width:none;color:var(--muted);text-align:center}
 .deck-program-page{gap:16px;justify-content:center}
 .deck-program-page .day-number{display:none}
 .deck-program-page .day-intro{text-align:center;max-width:670px;margin:auto}
@@ -127,7 +126,6 @@ html.deck-ready,html.deck-ready body{height:100%;overflow:hidden;overscroll-beha
   .weekend .deck-heading .eyebrow{font-size:9px;margin-bottom:8px}
   .deck-ready .day-tabs button{font-size:20px;padding:10px 4px;line-height:1.1;text-align:center}
   .deck-ready .day-tabs button span{font-size:12px;line-height:1.5;margin-top:5px}
-  .deck-ready .schedule-note{font-size:11px;margin-bottom:12px;line-height:1.5}
   .deck-program-page .day-intro h3{font-size:29px;line-height:1.1}
   .deck-ready .timeline li{grid-template-columns:74px 1fr;gap:12px;padding-bottom:12px}
   .deck-ready .timeline h4{font-size:25px;line-height:1.1}
@@ -185,7 +183,6 @@ html.deck-ready,html.deck-ready body{height:100%;overflow:hidden;overscroll-beha
   .weekend .deck-heading h2{font-size:27px}
   .weekend .deck-heading .eyebrow{display:none}
   .deck-ready .day-tabs button{font-size:18px;padding-block:8px}
-  .deck-ready .schedule-note{font-size:10px;line-height:1.4;margin-bottom:8px}
   .deck-program-page .day-intro h3{font-size:27px;margin-bottom:12px}
   .deck-ready .timeline li{grid-template-columns:1fr;gap:6px}
   .deck-ready .timeline time{padding-top:0}
@@ -201,8 +198,6 @@ html.deck-ready,html.deck-ready body{height:100%;overflow:hidden;overscroll-beha
 .weekend .deck-heading h2{font-size:42px}
 .deck-ready .day-tabs button{font-size:25px;padding:8px 10px}
 .deck-ready .day-tabs button span{font-size:12px;line-height:1.4;margin-top:4px}
-.deck-ready .schedule-note{font-size:12px!important;line-height:1.5;margin:0 0 10px}
-.note-short{display:none}
 .weekend .screen-body{overflow:visible}
 .schedule-day-heading{height:38px;flex:none;position:relative;margin:0 0 16px}
 .schedule-day-heading .day-intro{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center}
@@ -231,7 +226,6 @@ html.deck-ready,html.deck-ready body{height:100%;overflow:hidden;overscroll-beha
   .weekend .deck-heading h2{font-size:31px}
   .deck-ready .day-tabs button{font-size:20px;padding:8px 3px}
   .deck-ready .day-tabs button span{font-size:11px}
-  .deck-ready .schedule-note{font-size:11px!important;line-height:1.4;margin-bottom:8px}
   .schedule-day-heading{height:55px;margin-bottom:14px}
   .schedule-day-heading h3{font-size:27px}
   .schedule-view .deck-stage{width:calc(100% - 56px)}
@@ -252,9 +246,6 @@ html.deck-ready,html.deck-ready body{height:100%;overflow:hidden;overscroll-beha
   .deck-ready .day-tabs{margin-bottom:5px}
   .deck-ready .day-tabs button{font-size:18px;padding:6px 2px}
   .deck-ready .day-tabs button span{display:none}
-  .deck-ready .schedule-note{font-size:10px!important;line-height:1.3;margin-bottom:7px}
-  .note-full{display:none}
-  .note-short{display:inline}
   .schedule-day-heading{height:44px;margin-bottom:10px}
   .schedule-day-heading h3{font-size:24px}
   .deck-ready .weekend .timeline h4{font-size:24px}
