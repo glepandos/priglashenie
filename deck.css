@@ -338,7 +338,7 @@ html.deck-ready,html.deck-ready body{height:100%;overflow:hidden;overscroll-beha
 .deck-ready .place{max-width:none;padding-inline:max(44px,calc((100vw - 1092px)/2));isolation:isolate}
 .deck-ready .place>.mountains{position:absolute;inset:0;top:0;left:0;right:0;bottom:0;translate:none;width:100%;height:100%;max-height:none;aspect-ratio:auto;border-radius:0;opacity:1;z-index:0;display:block;box-shadow:none;background:#d9dfcc;pointer-events:none}
 .deck-ready .place>.mountains:after,.deck-ready .place>.mountains span,.deck-ready .place>.mountains small{display:none}
-.deck-ready .place>.mountains .mountain-art{width:100%;height:100%;display:block}
+.deck-ready .place>.mountains .mountain-art{width:100%;height:100%;max-height:none;max-width:none;display:block}
 .deck-ready .place:before{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,#f3eee50a 0%,#f3eee573 39%,#f3eee5e8 65%,#f3eee5f2 100%)}
 .deck-ready .place .screen-body{z-index:2}
 @media(max-width:600px){
