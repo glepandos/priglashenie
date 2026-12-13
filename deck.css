@@ -5,7 +5,7 @@ html.deck-ready,html.deck-ready body{height:100%;overflow:hidden;overscroll-beha
 .deck-ready body>header{position:fixed;inset:0 0 auto;z-index:30;max-width:none;padding-top:12px;padding-bottom:12px;background:#f3eee5f2;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .deck-ready main{height:var(--deck-height);width:100%;position:relative;overflow:clip}
 .deck-ready body>footer{display:none}
-.deck-ready .screen{position:absolute;inset:0;width:100%;max-width:1180px;height:100%;min-height:0;margin:0 auto;padding:52px 44px 85px;display:flex;flex-direction:column;border:0;visibility:hidden;opacity:0;pointer-events:none;translate:0 20px;transition:opacity .55s ease,translate .65s cubic-bezier(.22,1,.36,1),visibility .55s;outline:none}
+.deck-ready .screen{position:absolute;inset:0;width:100%;max-width:1180px;height:100%;min-height:0;margin:0 auto;padding:52px 44px 85px;display:flex;flex-direction:column;border:0;visibility:hidden;opacity:0;pointer-events:none;translate:0 20px;transition:opacity .32s ease,translate .42s cubic-bezier(.22,1,.36,1),visibility .32s;outline:none}
 .deck-ready .screen.is-active{visibility:visible;opacity:1;pointer-events:auto;translate:0 0}
 .deck-ready .screen-body{height:100%;width:100%;min-height:0;display:flex;flex-direction:column;overflow:clip;gap:0;position:relative;padding:0;scrollbar-width:none}
 .deck-ready .hero,.deck-ready .closing{max-width:none}
@@ -253,4 +253,38 @@ html.deck-ready,html.deck-ready body{height:100%;overflow:hidden;overscroll-beha
   .deck-ready .weekend .timeline li{gap:4px;padding-bottom:10px}
   .schedule-switch--prev{left:-14px}
   .schedule-switch--next{right:-14px}
+}
+
+/* Chapter headings share the invitation's measured starting height. */
+.deck-ready .screen:is(.letter,.place,.details){padding-top:var(--chapter-top,90px)}
+.details .screen-body{overflow:visible}
+.details-view:not(.has-pages) .deck-stage{width:100%}
+.details-view .schedule-switch[hidden],.schedule-page-number[hidden]{display:none!important}
+.deck-ready .place .mountains{background:#d9dfcc;box-shadow:0 20px 45px #53655412}
+.deck-ready .place .mountains:after{opacity:.05}
+.deck-ready .place .mountain-art{width:100%;height:auto;fill:none;stroke:none}
+.deck-ready .place .mountains span{color:#425d4c}
+.deck-ready .place .mountains small{color:#607462}
+.deck-ready .hero .photo{position:relative}
+.deck-ready .hero .groom .portrait-crop{position:relative;width:100%;height:100%;overflow:hidden;border-radius:49% 49% 1px 1px}
+.deck-ready .hero .groom img{position:absolute;left:-20%;top:-10%;width:125%;height:125%;max-width:none;object-fit:cover;object-position:center;filter:none;border-radius:0}
+.deck-ready .hero .bride .portrait-crop img{position:absolute;left:-12.5%;top:-12%;width:125%;height:125%;max-width:none;object-fit:cover;object-position:center;transform:none;border-radius:0;filter:none}
+@media(max-width:600px){
+  .details-view .deck-detail-page{justify-content:center;align-items:stretch}
+  .deck-control--up{width:max-content;max-width:calc(100vw - 32px);white-space:nowrap}
+  .details-view .deck-detail-page .deck-unit{padding-top:16px;text-align:left}
+  .details-view .deck-detail-page h3{font-size:29px;line-height:1.08;margin-bottom:14px}
+  .details-view .deck-detail-page p{font-size:16px;line-height:1.65}
+  .details-view .swatches{margin-top:16px}
+  .deck-ready .place .mountains{display:flex;left:auto;right:-35px;top:auto;bottom:0;translate:none;width:260px;height:180px;aspect-ratio:auto;opacity:.16;z-index:-1;pointer-events:none;border-radius:45% 45% 0 0}
+  .deck-ready .place .mountains span,.deck-ready .place .mountains small{display:none}
+  .deck-ready .place .mountain-art{height:100%;object-fit:cover}
+}
+@media(max-width:600px) and (max-height:700px){
+  .details-view .deck-detail-page .deck-unit{padding-top:11px}
+  .details-view .deck-detail-page h3{font-size:26px;margin-bottom:10px}
+  .details-view .deck-detail-page p{line-height:1.5}
+  .details-view .deck-detail-page .detail-icon{display:none}
+  .details-view .swatches{margin-top:10px}
+  .details-view .swatches i{width:20px;height:20px}
 }

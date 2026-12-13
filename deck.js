@@ -23,11 +23,25 @@
     heading.querySelectorAll('br').forEach(br => br.replaceWith(' '));
     return heading;
   }
+  function makePager(model, stage, className, previousLabel, nextLabel) {
+    const view = document.createElement('div');
+    view.className = className;
+    view.innerHTML = `<button type="button" class="schedule-switch schedule-switch--prev" aria-label="${previousLabel}">${arrow}</button><button type="button" class="schedule-switch schedule-switch--next" aria-label="${nextLabel}">${arrow}</button>`;
+    view.prepend(stage);
+    model.prev = view.querySelector('.schedule-switch--prev');
+    model.next = view.querySelector('.schedule-switch--next');
+    model.counter = document.createElement('p');
+    model.counter.className = 'schedule-page-number';
+    model.counter.setAttribute('role','status');
+    model.counter.setAttribute('aria-live','polite');
+    model.counter.setAttribute('aria-atomic','true');
+    return view;
+  }
   const models = sections.map(section => {
     section.querySelector('.screen-nav')?.remove();
     section.setAttribute('tabindex','-1');
     const body = section.querySelector('.screen-body');
-    const model = { section, body, pools:[], pages:[] };
+    const model = { section, body, pools:[], pages:[], horizontal:['weekend','details'].includes(section.id) };
     if (section.id === 'invitation') return model;
     const stage = document.createElement('div');
     stage.className = 'deck-stage';
@@ -45,21 +59,13 @@
         dayHeading.append(intro);
       });
       model.pools = panels.map(panel => ({items:[...panel.querySelectorAll('.timeline > li')],id:panel.id}));
-      const view = document.createElement('div');
-      view.className = 'schedule-view';
-      view.innerHTML = `<button type="button" class="schedule-switch schedule-switch--prev" aria-label="Предыдущая часть расписания">${arrow}</button><button type="button" class="schedule-switch schedule-switch--next" aria-label="Следующая часть расписания">${arrow}</button>`;
-      view.prepend(stage);
-      model.prev = view.querySelector('.schedule-switch--prev');
-      model.next = view.querySelector('.schedule-switch--next');
-      model.counter = document.createElement('p');
-      model.counter.className = 'schedule-page-number';
-      model.counter.setAttribute('role','status');
-      model.counter.setAttribute('aria-live','polite');
-      model.counter.setAttribute('aria-atomic','true');
+      const view = makePager(model,stage,'schedule-view','Предыдущая часть расписания','Следующая часть расписания');
       body.replaceChildren(makeHeading([oldHeading.querySelector('.eyebrow'),oldHeading.querySelector('h2')]),tabs,dayHeading,view,model.counter);
     } else if (section.id === 'details') {
       model.pools = [{items:[...body.querySelectorAll('.detail-grid > article')]}];
-      body.replaceChildren(makeHeading([body.querySelector('.eyebrow'),body.querySelector('h2')]),stage);
+      const heading = makeHeading([body.querySelector('.eyebrow'),body.querySelector('h2')]);
+      const view = makePager(model,stage,'schedule-view details-view','Предыдущая деталь','Следующая деталь');
+      body.replaceChildren(heading,view,model.counter);
     } else if (section.id === 'place') {
       const art = body.querySelector('.mountains');
       const text = body.lastElementChild;
@@ -112,6 +118,7 @@
       });
     }
     function addItem(item) {
+      if (model.section.id === 'details' && matchMedia('(max-width:600px)').matches && page.children.length) newPage();
       const holder = document.createElement('div');
       holder.className = 'deck-unit';
       if (item.tagName === 'LI') {
@@ -154,24 +161,24 @@
   function adjacent(direction) {
     const next = {...state};
     if (direction > 0) {
-      if (models[next.section].section.id !== 'weekend' && next.page + 1 < pageCount(next.section,next.day)) next.page++;
-      else if (models[next.section].section.id !== 'weekend' && models[next.section].pools.length > next.day + 1) { next.day++; next.page = 0; }
+      if (!models[next.section].horizontal && next.page + 1 < pageCount(next.section,next.day)) next.page++;
+      else if (!models[next.section].horizontal && models[next.section].pools.length > next.day + 1) { next.day++; next.page = 0; }
       else if (next.section + 1 < models.length) { next.section++; next.day = 0; next.page = 0; }
       else return null;
     } else {
-      if (models[next.section].section.id !== 'weekend' && next.page > 0) next.page--;
-      else if (models[next.section].section.id !== 'weekend' && next.day > 0) { next.day--; next.page = pageCount(next.section,next.day)-1; }
+      if (!models[next.section].horizontal && next.page > 0) next.page--;
+      else if (!models[next.section].horizontal && next.day > 0) { next.day--; next.page = pageCount(next.section,next.day)-1; }
       else if (next.section > 0) {
         next.section--;
-        next.day = models[next.section].section.id === 'weekend' ? 0 : Math.max(0,models[next.section].pools.length-1);
-        next.page = models[next.section].section.id === 'weekend' ? 0 : pageCount(next.section,next.day)-1;
+        next.day = models[next.section].horizontal ? 0 : Math.max(0,models[next.section].pools.length-1);
+        next.page = models[next.section].horizontal ? 0 : pageCount(next.section,next.day)-1;
       } else return null;
     }
     return next;
   }
   function scheduleAdjacent(direction) {
     const model = models[state.section];
-    if (model.section.id !== 'weekend') return null;
+    if (!model.horizontal) return null;
     const next = {...state};
     if (direction > 0) {
       if (next.page + 1 < pageCount(next.section,next.day)) next.page++;
@@ -190,20 +197,21 @@
     if (model.section.id === 'weekend') return names.weekend;
     return names[model.section.id] + (next.page ? ' · продолжение' : '');
   }
-  function animateContent(model) {
+  function animateContent(model, includeHeading = true, horizontalDirection = 0) {
     if (reduced.matches || !Element.prototype.animate) return;
     const activePage = model.pages[state.day]?.[state.page];
     const targets = model.section.id === 'invitation'
       ? [...model.body.querySelectorAll(':scope > .eyebrow,h1,.hero-sub,.photo,figcaption,.union,.hero-date,:scope > .button')]
-      : [...model.body.querySelectorAll('.deck-heading > *'),...(activePage ? activePage.children : [])];
+      : [...(includeHeading ? model.body.querySelectorAll('.deck-heading > *') : []),...(activePage ? activePage.children : [])];
     targets.forEach((element,index) => {
       element.getAnimations().forEach(animation => animation.cancel());
-      element.animate([{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],{
-        duration:800,delay:Math.min(index*65,260),easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'
+      element.animate([{opacity:0,translate:horizontalDirection ? `${horizontalDirection*18}px 0` : '0 16px'},{opacity:1,translate:'0 0'}],{
+        duration:includeHeading ? 550 : 380,delay:Math.min(index*45,180),easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'
       });
     });
   }
   function show(next, options = {}) {
+    const sectionChanged = state.section !== next.section;
     state = next;
     models.forEach((model,index) => {
       const active = index === state.section;
@@ -221,6 +229,11 @@
         model.counter.textContent = `${state.page+1} / ${pageCount(state.section,state.day)}`;
         model.prev.disabled = !scheduleAdjacent(-1);
         model.next.disabled = !scheduleAdjacent(1);
+        const singleDetailsPage = model.section.id === 'details' && pageCount(state.section) === 1;
+        model.prev.hidden = singleDetailsPage;
+        model.next.hidden = singleDetailsPage;
+        model.counter.hidden = singleDetailsPage;
+        model.stage.parentElement.classList.toggle('has-pages',!singleDetailsPage);
       }
     });
     const model = models[state.section];
@@ -237,11 +250,17 @@
       if (location.hash !== hash) history.pushState(null,'',hash);
     }
     if (!options.noFocus) model.section.focus({preventScroll:true});
-    if (!options.noAnimation) animateContent(model);
+    if (!options.noAnimation) animateContent(model,sectionChanged,options.horizontalDirection || 0);
   }
   function rebuild() {
     const height = Math.ceil(header.getBoundingClientRect().height);
     root.style.setProperty('--header-height',height+'px');
+    const hero = models.find(model => model.section.id === 'invitation');
+    if (hero) {
+      let node = hero.body.querySelector('.eyebrow'), chapterTop = 0;
+      while (node && node !== hero.section) { chapterTop += node.offsetTop; node = node.offsetParent; }
+      root.style.setProperty('--chapter-top',(Math.max(60,Math.ceil(chapterTop))+1)+'px');
+    }
     models.forEach(model => {
       if (!model.stage) return;
       model.pools.forEach(pool => pool.items.forEach(item => item.remove()));
@@ -254,7 +273,7 @@
   }
   function scheduleLayout() { cancelAnimationFrame(layoutFrame); layoutFrame = requestAnimationFrame(rebuild); }
   function go(direction) { const next = adjacent(direction); if (next) show(next); }
-  function goSchedule(direction) { const next = scheduleAdjacent(direction); if (next) show(next,{noFocus:true}); }
+  function goSchedule(direction) { const next = scheduleAdjacent(direction); if (next) show(next,{noFocus:true,horizontalDirection:direction}); }
   up.addEventListener('click',() => go(-1));
   down.addEventListener('click',() => go(1));
   models.forEach(model => {
@@ -284,8 +303,8 @@
   });
   // Consume the whole gesture, including its momentum, after a single transition.
   function createGestureNavigator(onStep, now = () => performance.now()) {
-    const idleGap = 300;
-    const transitionGuard = 900;
+    const idleGap = 200;
+    const transitionGuard = 450;
     let availableAt = 0;
     let lastWheelAt = -Infinity;
     let wheelTravel = 0;
@@ -343,7 +362,7 @@
   window.addEventListener('touchcancel',gestures.touchcancel,{passive:true});
   window.addEventListener('keydown',event => {
     if (event.target.closest('button,a,input,textarea,select,[role="tab"]')) return;
-    if (models[state.section].section.id === 'weekend' && ['ArrowLeft','ArrowRight'].includes(event.key)) {
+    if (models[state.section].horizontal && ['ArrowLeft','ArrowRight'].includes(event.key)) {
       event.preventDefault();
       goSchedule(event.key === 'ArrowRight' ? 1 : -1);
     }
